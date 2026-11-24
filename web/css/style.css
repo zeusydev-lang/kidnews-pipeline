@@ -36,6 +36,9 @@
 
 * { box-sizing: border-box; }
 
+/* The hidden attribute always wins, even over a class that sets display. */
+[hidden] { display: none !important; }
+
 html { -webkit-text-size-adjust: 100%; }
 
 body {
@@ -198,6 +201,67 @@ figcaption { color: var(--muted); font-size: 0.85rem; margin-top: 0.4rem; }
 .credit-box p { margin: 0.35rem 0; }
 
 .back { display: inline-block; margin-bottom: 0.5rem; font-size: 1rem; }
+.skip-to-quiz { margin: 0.5rem 0 0; font-size: 0.95rem; }
+
+/* --- Story slideshow ------------------------------------------------------ */
+
+.slideshow {
+  margin-top: 1.25rem; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow); padding: 0.9rem 1rem 1rem;
+}
+.slide-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.slide-status { margin: 0; display: flex; gap: 0.75rem; font-size: 0.95rem; font-weight: 700; color: var(--muted); }
+.button-outline.small { min-height: 44px; padding: 0.35rem 0.8rem; font-size: 0.95rem; }
+
+.slide-bar { display: flex; gap: 0.3rem; margin: 0.6rem 0 0.25rem; }
+.slide-bar span { flex: 1; height: 6px; border-radius: 3px; background: var(--border); }
+.slide-bar span.done { background: var(--accent); }
+
+.slide-stage { touch-action: pan-y; min-height: 16rem; }
+.slide { padding: 0.5rem 0 0.25rem; }
+.slide:focus { outline: none; }
+.slide:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+.slide h2 { margin: 0.6rem 0 0.6rem; font-size: 1.5rem; }
+.slide p { font-size: 1.2rem; line-height: 1.7; }
+.slide .lead { font-size: 1.3rem; }
+.slide figure { margin: 0.5rem 0 0.75rem; }
+.slide .box { box-shadow: none; }
+.slide .button { margin-top: 0.25rem; }
+.slideshow .slide + .slide:not([hidden]) { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: 1rem; }
+
+.slide-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 1rem; }
+.slide-nav button { min-height: 52px; font-size: 1.1rem; font-weight: 700; }
+.slide-nav button:disabled { opacity: 0.45; cursor: default; }
+
+.slide-credit {
+  margin: 1rem 0 0; padding-top: 0.75rem; border-top: 1px solid var(--border);
+  font-size: 0.85rem; line-height: 1.5; color: var(--muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .slide:not([hidden]) { animation: slide-in 160ms ease-out; }
+  @keyframes slide-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+}
+
+/* --- More stories (bottom of a story) -------------------------------------- */
+
+.more-stories .rows { margin-bottom: 1rem; }
+.story-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.pager-link {
+  display: flex; flex-direction: column; gap: 0.2rem; padding: 0.7rem 0.9rem; min-height: 64px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--text); text-decoration: none; font-weight: 700; line-height: 1.3;
+}
+.pager-link:hover { border-color: var(--accent); }
+.pager-link.older { grid-column: 2; text-align: right; }
+.pager-label { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+
+/* Printing shows the whole story, without the slide controls. */
+@media print {
+  .site-header nav, .skip-to-quiz, .slide-toolbar, .slide-bar, .slide-nav, .story-pager { display: none !important; }
+  .slide[hidden] { display: block !important; }
+  .slideshow { border: 0; box-shadow: none; padding: 0; }
+}
 
 /* --- Quiz ----------------------------------------------------------------- */
 
