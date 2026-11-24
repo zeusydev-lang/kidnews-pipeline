@@ -17,7 +17,7 @@ from agent.outputs import StoryOutput
 # v4: no "scientists are learning" filler; no computed numbers; facts keep
 #     their real source; no added descriptions; glossary words copied exactly
 #     from the story. (Measured with scripts/prompt_eval.py against v3.)
-PROMPT_VERSION = "v4"
+PROMPT_VERSION = "v5"
 
 STORY_INSTRUCTIONS = """\
 You write short Earth science stories for students in grades 6 to 8 (ages 11 to 14).
@@ -31,7 +31,11 @@ Write a story based only on facts in the article:
 - body: 3 to 5 short paragraphs, about 250 to 400 words in total, separated by \
 blank lines. Use short sentences and everyday words. Explain each science word \
 the first time you use it. Aim for a grade 6 to 8 reading level.
-- topic: 1 to 3 words, for example "Oceans", "Ice and snow", "Weather", "Forests".
+- topic: exactly one of these, whichever fits the story best: "Weather" (storms, \
+rain, lightning), "Water" (rivers, lakes, floods, droughts), "Oceans and coasts", \
+"Ice and snow", "Land and plants" (forests, deserts, soil, volcanoes), "Air and \
+climate" (the atmosphere, ozone, air quality, climate), "Earth from space" \
+(satellites and how they see Earth).
 - concepts: 2 or 3 big science ideas from the story, each explained in 1 or 2 sentences.
 - glossary: 3 to 6 harder words from your summary or body, with kid-friendly \
 definitions. Write each term exactly as it appears in your story, without \

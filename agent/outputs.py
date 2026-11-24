@@ -16,6 +16,7 @@ from datetime import date
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from core.models import OPTIONS_PER_QUESTION, Quiz, QuizQuestion, StoryDraft, slugify
+from core.topics import Topic
 
 
 class _Output(BaseModel):
@@ -48,7 +49,7 @@ class StoryOutput(_Output):
         max_length=10000,
         description="The story, in short paragraphs separated by blank lines",
     )
-    topic: str = Field(min_length=1, max_length=60, description="e.g. Ice and snow")
+    topic: Topic = Field(description="The one topic from the fixed list that fits best")
     concepts: list[Concept] = Field(min_length=2, max_length=3)
     glossary: list[GlossaryTerm] = Field(min_length=1, max_length=8)
 
