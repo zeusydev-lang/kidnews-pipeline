@@ -5,6 +5,7 @@ import json
 import pytest
 
 from core import stories
+from core.topics import TOPICS
 from publish.build import PUBLIC_FIELDS, public_story, write_site_data
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("clean_db")]
@@ -36,6 +37,7 @@ def test_publish_end_to_end(tmp_path, make_draft):
 
     index = json.loads((tmp_path / "data" / "index.json").read_text(encoding="utf-8"))
     assert [s["slug"] for s in index["stories"]] == ["story-1"]
+    assert index["topics"] == list(TOPICS)  # the home page's topic filter
 
     files = sorted(p.name for p in (tmp_path / "data" / "stories").iterdir())
     assert files == ["story-1.json"]
