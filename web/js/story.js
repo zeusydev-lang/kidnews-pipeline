@@ -11,9 +11,18 @@ import {
   neighbours,
   slideFromHash,
 } from "./story-slides.js";
+import {
+  LETTERS,
+  answer,
+  countRight,
+  nextQuestion,
+  results,
+  scoreMessage,
+  startQuiz,
+  validQuestions,
+} from "./quiz.js";
 
 const root = document.getElementById("story");
-const LETTERS = ["A", "B", "C", "D", "E"];
 
 function showMessage(text) {
   root.replaceChildren(
@@ -164,6 +173,14 @@ function slideshow(story, slides) {
   });
   stage.addEventListener("pointercancel", () => { startX = null; });
 
+  /** Back to the first slide, as slides (used by the quiz's "Read the story again"). */
+  deck.restart = () => {
+    showAll = false;
+    index = 0;
+    history.replaceState(null, "", location.pathname + location.search);
+    render(true);
+  };
+
   render(false);
   return deck;
 }
@@ -214,97 +231,149 @@ function creditBox(story) {
 
 // --- Quiz --------------------------------------------------------------------
 
-function quiz(questions) {
-  const valid = (Array.isArray(questions) ? questions : []).filter(
-    (q) => q && q.prompt && Array.isArray(q.options) &&
-      Number.isInteger(q.correct_index) && q.correct_index >= 0 && q.correct_index < q.options.length,
-  );
+/**
+ * The quiz as slides: one question at a time, instant feedback with the
+ * explanation, then a score screen with Try again and a review of every
+ * answer. Printing shows all the questions. Nothing is saved or sent.
+ */
+function quiz(questions, { onReread = null } = {}) {
+  const valid = validQuestions(questions);
   if (valid.length === 0) return null;
+  const count = valid.length;
+  let state = startQuiz(count);
 
-  const section = el("section", { "aria-labelledby": "quiz-heading" });
-  const score = el("p", { class: "score", role: "status", "aria-live": "polite" });
-  let answered = 0;
-  let correct = 0;
+  const heading = el("h2", { id: "quiz-heading", tabindex: "-1", text: "Quiz time" });
+  const status = el("p", { class: "quiz-status" });
+  const dots = el("ol", { class: "quiz-dots" });
+  const stage = el("div", { class: "quiz-stage" });
+  const live = el("p", { class: "visually-hidden", "aria-live": "polite" });
 
-  function updateScore() {
-    if (answered === 0) {
-      score.textContent = `Answer all ${valid.length} questions to see your score.`;
-      return;
-    }
-    if (answered < valid.length) {
-      score.textContent = `${correct} correct so far · ${valid.length - answered} to go`;
-      return;
-    }
-    const cheer = correct === valid.length ? "Perfect score! 🌍" : correct >= valid.length / 2 ? "Nice work!" : "Good try! Read the story again and have another go.";
-    score.textContent = `You got ${correct} out of ${valid.length}. ${cheer}`;
-    retry.hidden = false;
+  function dotList() {
+    return results(valid, state).map((r, i) => {
+      let kind = "pending";
+      let text = "not answered yet";
+      if (r.answered) [kind, text] = r.right ? ["right", "right"] : ["wrong", "not right"];
+      else if (i === state.index) [kind, text] = ["current", "this question"];
+      return el("li", { class: `dot ${kind}` },
+        el("span", { "aria-hidden": "true", text: kind === "right" ? "✓" : kind === "wrong" ? "✗" : String(i + 1) }),
+        el("span", { class: "visually-hidden", text: `Question ${i + 1}: ${text}` }));
+    });
   }
 
-  function question(q, n) {
-    const feedback = el("p", { class: "feedback", "aria-live": "polite" });
-    const buttons = q.options.map((option, i) =>
-      el("button", { type: "button", class: "option", onclick: () => choose(i) },
-        el("span", { class: "letter", "aria-hidden": "true", text: LETTERS[i] }),
+  function questionCard() {
+    const i = state.index;
+    const q = valid[i];
+    const picked = state.answers[i];
+    const answered = picked !== null;
+    const buttons = q.options.map((option, k) => {
+      const isRight = k === q.correct_index;
+      const isPicked = k === picked;
+      let cls = "option";
+      let mark = "";
+      let label = null;
+      if (answered && isRight) { cls += " correct"; mark = "✓"; label = `${option} (correct answer)`; }
+      else if (answered && isPicked) { cls += " wrong"; mark = "✗"; label = `${option} (your answer, not correct)`; }
+      return el("button", {
+        type: "button",
+        class: cls,
+        disabled: answered,
+        "aria-label": label,
+        onclick: () => {
+          state = answer(state, k);
+          live.textContent = k === q.correct_index
+            ? "Yes, that's right!"
+            : `Not quite. The answer is ${LETTERS[q.correct_index]}: ${q.options[q.correct_index]}.`;
+          render("next");
+        },
+      },
+        el("span", { class: "letter", "aria-hidden": "true", text: LETTERS[k] }),
         el("span", { text: option }),
-        el("span", { class: "mark", "aria-hidden": "true" }),
-      ),
+        el("span", { class: "mark", "aria-hidden": "true", text: mark }));
+    });
+
+    const right = answered && picked === q.correct_index;
+    const last = i === count - 1;
+    return el("div", { class: "quiz-card" },
+      el("fieldset", { class: "question" },
+        el("legend", { class: "question-prompt", tabindex: "-1", text: q.prompt }),
+        el("div", { class: "options" }, buttons)),
+      answered &&
+        el("div", { class: `feedback-box ${right ? "good" : "bad"}` },
+          el("p", { class: "feedback-title", text: right ? "Yes, that's right!" : `Not quite. The answer is ${LETTERS[q.correct_index]}.` }),
+          q.explanation && el("p", { text: q.explanation })),
+      answered
+        ? el("button", {
+          type: "button",
+          class: "button quiz-next",
+          onclick: () => { state = nextQuestion(state); render(state.index >= count ? "score" : "question"); },
+        }, last ? "See my score" : "Next question →")
+        : el("p", { class: "quiz-hint", text: "Pick an answer to continue." }),
     );
+  }
 
-    function choose(picked) {
-      const right = picked === q.correct_index;
-      answered += 1;
-      if (right) correct += 1;
+  function scoreScreen() {
+    const right = countRight(valid, state);
+    return el("div", { class: "score-screen" },
+      el("div", { class: "box score-box" },
+        el("p", { class: "score-big", "aria-hidden": "true", text: `${right}/${count}` }),
+        el("h3", { class: "score-title", tabindex: "-1", text: `You got ${right} out of ${count}` }),
+        el("p", { text: scoreMessage(right, count) }),
+        el("div", { class: "score-actions" },
+          el("button", {
+            type: "button",
+            class: "button-outline",
+            onclick: () => { state = startQuiz(count); render("question"); },
+          }, "Try again"),
+          onReread && el("button", { type: "button", class: "button", onclick: onReread }, "Read the story again"))),
+      el("h3", { text: "Your answers" }),
+      el("ol", { class: "review" },
+        results(valid, state).map((r) =>
+          el("li", { class: r.right ? "right" : "wrong" },
+            el("span", { class: "review-mark", "aria-hidden": "true", text: r.right ? "✓" : "✗" }),
+            el("div", {},
+              el("p", { class: "review-prompt", text: r.prompt }),
+              el("p", { text: `Your answer: ${r.options[r.picked]}${r.right ? " (right)" : ""}` }),
+              !r.right && el("p", { class: "review-answer", text: `Answer: ${r.options[r.correct_index]}` }))))),
+      el("p", { class: "quiz-note", text: "Your score stays on this page. It isn't saved or sent anywhere." }),
+    );
+  }
 
-      buttons.forEach((b, i) => {
-        b.disabled = true;
-        if (i === q.correct_index) {
-          b.classList.add("correct");
-          b.querySelector(".mark").textContent = "✓";
-          b.setAttribute("aria-label", `${q.options[i]} (correct answer)`);
-        } else if (i === picked) {
-          b.classList.add("wrong");
-          b.querySelector(".mark").textContent = "✗";
-          b.setAttribute("aria-label", `${q.options[i]} (your answer, not correct)`);
-        }
-      });
+  /** All questions with their options, shown only when printing. */
+  const printList = el("ol", { class: "quiz-print" },
+    valid.map((q) =>
+      el("li", {},
+        el("p", { text: q.prompt }),
+        el("ol", { type: "A" }, q.options.map((o) => el("li", { text: o }))))));
 
-      feedback.replaceChildren(
-        right
-          ? el("strong", { class: "good", text: "Correct! " })
-          : el("strong", { class: "bad", text: `Not quite. The answer is ${LETTERS[q.correct_index]}. ` }),
-        q.explanation || "",
-      );
-      updateScore();
+  function render(focus = null) {
+    const done = state.index >= count;
+    const right = countRight(valid, state);
+    status.textContent = done ? "Your score" : `Question ${state.index + 1} of ${count} · ${right} right so far`;
+    dots.replaceChildren(...dotList());
+    stage.replaceChildren(done ? scoreScreen() : questionCard());
+    // A new question or the score screen: announce it and move focus to its
+    // heading. (After an answer, the click handler announces the feedback.)
+    if (focus === "question") {
+      live.textContent = `Question ${state.index + 1} of ${count}`;
+      stage.querySelector(".question-prompt")?.focus();
     }
-
-    return el("fieldset", { class: "question" },
-      el("legend", { text: `${n + 1}. ${q.prompt}` }),
-      el("div", { class: "options" }, buttons),
-      feedback,
-    );
+    if (focus === "next") stage.querySelector(".quiz-next")?.focus();
+    if (focus === "score") {
+      live.textContent = `You got ${right} out of ${count}`;
+      stage.querySelector(".score-title")?.focus();
+    }
   }
 
-  const list = el("div");
-  const retry = el("button", { type: "button", class: "button", hidden: true, onclick: reset }, "Try again");
-
-  function reset() {
-    answered = 0;
-    correct = 0;
-    retry.hidden = true;
-    list.replaceChildren(...valid.map(question));
-    updateScore();
-    list.querySelector(".option")?.focus();
-  }
-
-  section.append(
-    el("h2", { id: "quiz-heading", text: "Quiz time" }),
-    el("p", { class: "intro", text: "Pick one answer for each question. Everything you need is in the story above." }),
-    list,
-    el("div", { class: "box score-box" }, score, retry),
+  render();
+  return el("section", { class: "quiz", "aria-labelledby": "quiz-heading" },
+    heading,
+    el("p", { class: "intro", text: "One question at a time. Everything you need is in the story above." }),
+    status,
+    dots,
+    stage,
+    live,
+    printList,
   );
-  list.replaceChildren(...valid.map(question));
-  updateScore();
-  return section;
 }
 
 // --- Page --------------------------------------------------------------------
@@ -327,12 +396,13 @@ async function main() {
 
   document.title = `${story.kid_title} · KidNews Earth`;
   story.slug = slug;
-  const quizSection = quiz(story.questions);
-  const slides = buildSlides(story, { hasQuiz: Boolean(quizSection) });
+  const hasQuiz = validQuestions(story.questions).length > 0;
+  const slides = buildSlides(story, { hasQuiz });
+  const deck = slides.length > 0 ? slideshow(story, slides) : null;
   root.replaceChildren(
-    header(story, Boolean(quizSection)),
-    slides.length > 0 ? slideshow(story, slides) : el("p", { class: "notice", text: "This story has no text yet." }),
-    quizSection,
+    header(story, hasQuiz),
+    deck || el("p", { class: "notice", text: "This story has no text yet." }),
+    quiz(story.questions, { onReread: deck ? deck.restart : null }),
     creditBox(story),
   );
   root.removeAttribute("aria-busy");

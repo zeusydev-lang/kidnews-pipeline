@@ -171,6 +171,7 @@ loaded from other sites (no fonts, scripts or trackers).
 | `index.html` + `js/index.js` | Home page: today's story large, then earlier stories filtered by topic and month, grouped by month, 6 at a time. Filters live in the URL (`?topic=weather&month=2026-11&show=12`) |
 | `js/home.js` | The home page's logic with no DOM (filters, month groups, dates, URL state), tested by `tests/web/home.test.mjs` |
 | `story.html` + `js/story.js` | One story (`story.html?slug=...`) as slides: summary with the image, one slide per body paragraph, one per big idea, words to know, then "Ready for the quiz?". Back / Next, progress bar, arrow keys inside the slideshow, swipe, and **Show all** (one page; printing always shows everything). The slide is kept in the URL (`#slide-3`). The credit line sits under the slides, so it's visible on every slide. Below: the quiz, the full source credit, and newer / older / same-topic stories |
+| `js/quiz.js` | The quiz's logic with no DOM, tested by `tests/web/quiz.test.mjs`. The quiz shows one question at a time with instant feedback and the explanation, then a score screen with Try again, Read the story again and a review of every answer. Printing shows all questions. Nothing is saved or sent |
 | `js/story-slides.js` | The story page's logic with no DOM (which slides, the `#slide-N` hash, newer / older / related stories), tested by `tests/web/story-slides.test.mjs` |
 | `about.html` | How stories are made, privacy statement |
 | `css/style.css` | Phone-first layout, light and dark mode |
