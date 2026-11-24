@@ -31,7 +31,7 @@ def load(story_id: int) -> tuple[dict, StoryOutput, Quiz]:
         kid_title=row["kid_title"],
         summary=row["summary"],
         body=row["body"],
-        topic=row["topic"] or "Earth",
+        topic=row["topic"] or "Earth from space",
         concepts=row["concepts"] or [],
         glossary=row["glossary"] or [],
     )

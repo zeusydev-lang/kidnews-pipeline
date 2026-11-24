@@ -11,6 +11,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from core.topics import Topic
+
 StoryStatus = Literal["draft", "approved", "rejected", "published"]
 
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -70,7 +72,7 @@ class StoryDraft(_Strict):
     summary: str = Field(min_length=1, max_length=1500)
     body: str = Field(min_length=1, max_length=10000)
     slug: str = Field(min_length=1, max_length=80)
-    topic: str | None = Field(default=None, max_length=60)
+    topic: Topic | None = None  # one of core/topics.py; the database checks it too
     reading_level: float | None = Field(default=None, ge=0, le=20)
     image_url: str | None = Field(default=None, pattern=r"^https?://", max_length=500)
     image_alt: str | None = Field(default=None, max_length=1000)  # for screen readers

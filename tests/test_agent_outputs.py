@@ -66,7 +66,7 @@ def test_unused_glossary_terms():
         kid_title="T",
         summary="Mangroves grow on coasts.",
         body="Sediment builds new land.",
-        topic="Forests",
+        topic="Land and plants",
         concepts=[
             {"name": "A", "explanation": "a"},
             {"name": "B", "explanation": "b"},

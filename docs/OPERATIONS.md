@@ -71,6 +71,18 @@ draft ──► approved ──► published
 - `approved` and `published` need `kid_title`, `summary`, `body` and `slug`.
 - `approved_at` and `published_at` are set automatically by a trigger.
 
+### Topics (enforced in the database)
+
+Every story has one of 7 fixed topics, so the website can filter by topic:
+Weather, Water, Oceans and coasts, Ice and snow, Land and plants, Air and
+climate, Earth from space. The list lives in `core/topics.py`; the agent's
+output schema and prompt pick from it, and `migrations/006_fixed_topics.sql`
+maps older free-text topics onto it and adds a check constraint.
+
+To change the list, edit `core/topics.py`, the prompt (`agent/prompts.py`) and
+the constraint in a new migration together. `tests/test_topics.py` fails if
+they disagree.
+
 ### Database logins
 
 Each part of the pipeline uses its own login with only the rights it needs.

@@ -9,6 +9,7 @@ import pytest
 from agent import run as agent_run
 from agent.llm import LlmClient
 from agent.nasa_eo import Article
+from agent.prompts import PROMPT_VERSION
 from agent.run import RunError, run
 from core import stories
 from tests.fake_anthropic import FakeAnthropic, tool_reply
@@ -35,7 +36,7 @@ STORY = {
         "Now satellites show that some mangrove forests are growing back. "
         "That is good news for fish and birds."
     ),
-    "topic": "Forests",
+    "topic": "Land and plants",
     "concepts": [
         {"name": "Mangroves", "explanation": "Trees that grow in salty coastal water."},
         {"name": "Satellites", "explanation": "Machines in space that take pictures."},
@@ -111,7 +112,7 @@ def test_saves_a_draft(client, fake):
     assert saved["image_credit"] == ARTICLE.image_credit
     assert saved["source_text"] == ARTICLE.text
     assert saved["model"] == "anthropic/claude-haiku-5-5"
-    assert saved["prompt_version"] == "v4"
+    assert saved["prompt_version"] == PROMPT_VERSION
     assert saved["reading_level"] is not None
     assert len(saved["questions"]) == 4
 

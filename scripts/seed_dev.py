@@ -92,7 +92,7 @@ SAMPLES = [
     {
         "slug": "sample-forests-clean-air",
         "kid_title": "Sample: How Forests Help Clean the Air",
-        "topic": "Forests",
+        "topic": "Land and plants",
         "reading_level": 6.2,
         "summary": "SAMPLE STORY. Trees take in carbon dioxide and give off oxygen. "
         "Satellites can see how green a forest is from space.",
@@ -146,7 +146,7 @@ SAMPLES = [
     {
         "slug": "sample-volcano-from-space",
         "kid_title": "Sample: Watching a Volcano from Space",
-        "topic": "Volcanoes",
+        "topic": "Land and plants",
         "reading_level": 7.1,
         "summary": "SAMPLE STORY. When a volcano erupts, satellites can spot the hot lava and the cloud of ash "
         "from far above Earth.",
