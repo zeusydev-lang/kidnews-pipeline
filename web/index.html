@@ -20,11 +20,41 @@
   </header>
 
   <main id="main" class="wrap">
-    <h1>Today's Earth stories</h1>
-    <p class="intro">A new story about our planet every day, written for grades 6 to 8. Read it, then try the quiz!</p>
+    <h1>Earth stories for curious kids</h1>
+    <p class="intro">A new story about our planet most days, written for grades 6 to 8. Read it, then try the quiz!</p>
 
+    <noscript><p class="notice">The stories need JavaScript to load. Please turn it on, or try another browser.</p></noscript>
     <p id="status" class="notice" role="status">Loading stories…</p>
-    <ul id="stories" class="cards"></ul>
+
+    <section id="today" class="today" aria-labelledby="today-heading" hidden>
+      <h2 id="today-heading" class="eyebrow">Today's story</h2>
+      <div id="today-card"></div>
+    </section>
+
+    <section id="earlier" class="earlier" aria-labelledby="earlier-heading" hidden>
+      <div class="section-head">
+        <h2 id="earlier-heading">Earlier stories</h2>
+        <p id="count" class="count" aria-live="polite"></p>
+      </div>
+
+      <div class="filters">
+        <div class="filter">
+          <span id="topic-label" class="filter-label">Topic</span>
+          <div id="topics" class="chips" role="group" aria-labelledby="topic-label"></div>
+        </div>
+        <div class="filter">
+          <label class="filter-label" for="month">Month</label>
+          <div class="month-row">
+            <select id="month"></select>
+            <button id="clear" type="button" class="button-outline" hidden>Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="groups"></div>
+      <p id="empty" class="notice" hidden>No stories match. Try another topic or month.</p>
+      <button id="more" type="button" class="button-outline wide" hidden>Show more stories</button>
+    </section>
   </main>
 
   <footer class="site-footer">

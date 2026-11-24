@@ -154,6 +154,8 @@ uv run pytest
 - `tests/test_stories.py`: the business layer, end to end.
 - `tests/test_permissions.py`: each login is refused anything outside its job,
   and the status rules hold even for the owner.
+- `tests/web/`: the website's JavaScript logic, run with Node (no browser):
+  `node --test "tests/web/*.test.mjs"`.
 
 Database tests run only against the Neon `test` branch (`.env.test`) and wipe
 the story tables before each test. If `.env.test` is missing they are skipped;
@@ -166,7 +168,8 @@ loaded from other sites (no fonts, scripts or trackers).
 
 | File | Purpose |
 |---|---|
-| `index.html` + `js/index.js` | Story cards, newest first, from `data/index.json` |
+| `index.html` + `js/index.js` | Home page: today's story large, then earlier stories filtered by topic and month, grouped by month, 6 at a time. Filters live in the URL (`?topic=weather&month=2026-11&show=12`) |
+| `js/home.js` | The home page's logic with no DOM (filters, month groups, dates, URL state), tested by `tests/web/home.test.mjs` |
 | `story.html` + `js/story.js` | One story (`story.html?slug=...`): body, big ideas, words to know, quiz, source credit |
 | `about.html` | How stories are made, privacy statement |
 | `css/style.css` | Phone-first layout, light and dark mode |
@@ -196,6 +199,7 @@ site gets production data built fresh by `publish.deploy`.
 ```json
 {
   "generated_at": "2026-11-11T12:00:00Z",
+  "topics": ["Weather", "Water", "..."],
   "stories": [
     { "slug": "...", "kid_title": "...", "summary": "...", "topic": "...",
       "image_url": "...", "image_credit": "...", "published_at": "..." }

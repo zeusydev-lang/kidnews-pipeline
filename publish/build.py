@@ -31,6 +31,7 @@ from urllib.parse import quote, urlsplit
 
 from core import stories
 from core.models import SLUG_PATTERN
+from core.topics import TOPICS
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -184,7 +185,11 @@ def write_site_data(rows: list[dict], out: Path, images: bool = True) -> int:
         index.sort(key=lambda s: s["published_at"] or "", reverse=True)
         (tmp_data / "index.json").write_text(
             json.dumps(
-                {"generated_at": datetime.now(UTC), "stories": index},
+                {
+                    "generated_at": datetime.now(UTC),
+                    "topics": list(TOPICS),
+                    "stories": index,
+                },
                 default=to_json,
                 ensure_ascii=False,
                 indent=2,
