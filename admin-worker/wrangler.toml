@@ -9,6 +9,8 @@
 #   ALLOWED_EMAIL       the one email allowed to sign in (same as the Access policy)
 #   ADMIN_DATABASE_URL  the kidnews_admin login (reads stories, changes status only)
 #   DATABASE_LABEL      "test" or "production": shown in the header, red banner for production
+#   GITHUB_TOKEN        for "Publish now": fine-grained, only this repo, "Actions: Read and write"
+#                       (without it the button is hidden; stories publish on the daily run)
 name = "kidnews-admin"
 main = "src/index.ts"
 compatibility_date = "2026-10-01"
@@ -20,3 +22,8 @@ preview_urls = false   # preview URLs would be extra addresses to protect
 # (policy: Cloudflare account members, all traffic). Not secret. Empty = every request gets 403.
 TEAM_DOMAIN = "https://kids-news-earth-team.cloudflareaccess.com"
 POLICY_AUD = "a0c1ea5616ed7a0c9776e7694beb72b2bfb696b0598c8897fdc9a18851466322"   # "Application Audience (AUD) Tag"
+
+# "Publish now" runs this workflow's publish job (same as the scheduler Worker).
+REPO = "zeusydev-lang/kidnews-pipeline"
+WORKFLOW = "daily.yml"
+REF = "main"

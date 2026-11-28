@@ -15,6 +15,9 @@ const env: Env = {
   POLICY_AUD: "aud-tag-test",
   ALLOWED_EMAIL: "owner@example.com",
   ADMIN_DATABASE_URL: "postgres://not-used-in-tests",
+  REPO: "zeusydev-lang/kidnews-pipeline",
+  WORKFLOW: "daily.yml",
+  REF: "main",
 };
 
 let keys: JWTVerifyGetKey;

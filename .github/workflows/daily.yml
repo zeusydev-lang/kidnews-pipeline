@@ -3,7 +3,8 @@
 # Two separate jobs, so each one only gets the secrets it needs:
 #   publish -> PUBLISH_DATABASE_URL + Cloudflare token (can't write drafts)
 #   draft   -> AGENT_DATABASE_URL + Anthropic key   (can only insert drafts)
-# A person approves drafts on the local admin page in between.
+# A person approves drafts on the admin page (hosted or local) in between.
+# The hosted page's "Publish now" starts this workflow with task: publish.
 #
 # Runs every day on a schedule, or by hand from the Actions tab
 # ("Run workflow"), where you can pick just one of the jobs.

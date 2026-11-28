@@ -56,6 +56,7 @@ ul.checks ul { margin:.35rem 0 0; padding-left:1.2rem; font-size:.95rem; }
 
 export interface PageContext {
   databaseLabel: string; // "production", "test", ... or "" when not set
+  actionsUrl?: string; // set when "Publish now" is configured: the workflow's runs on GitHub
   msg?: string;
   error?: string;
 }
@@ -143,7 +144,26 @@ export function listPage(all: Row[], status: string, ctx: PageContext): string {
       )}</ul>`
     : html`<p class="card muted">No ${status === "all" ? "" : status} stories.</p>`;
 
-  return layout("Stories", html`<h1>Stories</h1><nav class="tabs">${tabs}</nav>${list}`, ctx);
+  return layout(
+    "Stories",
+    html`<h1>Stories</h1>${publishCard(counts.get("approved") ?? 0, ctx)}<nav class="tabs">${tabs}</nav>${list}`,
+    ctx,
+  );
+}
+
+/** "Publish now", shown when approved stories are waiting. Without it they go
+ * live on the next daily run (12:17 UTC). */
+function publishCard(waiting: number, ctx: PageContext): SafeHtml | "" {
+  if (!waiting) return "";
+  const stories = waiting === 1 ? "1 approved story is" : `${waiting} approved stories are`;
+  if (!ctx.actionsUrl) {
+    return html`<p class="card muted">${stories} waiting. They go live on the next daily run (12:17 UTC).</p>`;
+  }
+  return html`<div class="card">
+  <p style="margin-top:0">${stories} waiting to go live. They publish on the next daily run (12:17 UTC), or now:</p>
+  <form method="post" action="/publish"><button class="btn-approve" type="submit">Publish now</button></form>
+  <p class="muted" style="margin-bottom:0">Starts the publish job on GitHub. The site updates in a few minutes. <a href="${safeUrl(ctx.actionsUrl)}" target="_blank" rel="noopener noreferrer">See runs</a></p>
+</div>`;
 }
 
 // --- Story page --------------------------------------------------------------

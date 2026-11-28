@@ -34,7 +34,7 @@ flowchart LR
     C --> D{Checks}
     D -->|code: reading level,<br/>NASA wording, glossary| E[(Postgres<br/>draft + eval results)]
     D -->|judge: Claude Sonnet 5.5<br/>grounding, quiz, safety, tone| E
-    E --> F[Person reviews on<br/>local admin page]
+    E --> F[Person reviews on<br/>admin page]
     F -->|approve| G[Publish script]
     G --> H[Cloudflare Pages<br/>static site]
 ```
@@ -46,8 +46,9 @@ Every day at 12:17 UTC, GitHub Actions:
    seven checks, and save it all as a draft. An unsafe verdict means nothing is
    saved.
 
-Approving happens on a small admin page that only runs on the reviewer's
-laptop. Nothing is published without that click.
+Approving happens on a small admin page, from a phone (a Cloudflare Worker
+behind Cloudflare Access) or on the reviewer's laptop. Nothing is published
+without that click.
 
 ## Results
 
@@ -90,6 +91,7 @@ apart), and facts credited to the wrong source.
 |---|---|
 | **A person approves every story** | AI output for children needs a human gate. The database itself enforces draft → approved → published, so no code path can skip it. |
 | **Separate database logins per job** | The agent can only insert drafts; the admin login can only change status; the publish login can only read a public-fields view. GitHub never holds the owner or admin login. |
+| **Hosted admin behind two locks** | Cloudflare Access lets only the owner sign in, and the Worker checks the Access token again (signature, audience, email), so a settings mistake can't expose it. The admin login lives in a Cloudflare secret, never in GitHub. |
 | **Structured output through a forced tool call + Pydantic** | The model fills a `final_answer` tool whose arguments are a Pydantic model, so every field is validated, with one automatic retry showing the errors. |
 | **The model never writes source details** | Source URL, credit line, slug and reading level come from code. The model can't invent a citation. |
 | **Code places the quiz answers** | The model writes the right answer and three wrong ones as text; code shuffles them and records the index. (In v1 the model marked wrong answers as correct.) |
@@ -129,8 +131,8 @@ It does not involve model training.
 
 Python 3.13 · Pydantic · litellm · Claude Haiku 5.5 (writer) and Sonnet 5.5
 (judge) · Neon Postgres + psycopg · FastAPI + Jinja (local admin page) ·
-pytest · Ruff · GitHub Actions · Cloudflare Pages · plain HTML, CSS and
-JavaScript
+pytest · Ruff · GitHub Actions · Cloudflare Pages · Cloudflare Workers and
+Access (hosted admin page, daily trigger) · plain HTML, CSS and JavaScript
 
 ## Repository layout
 
@@ -138,6 +140,8 @@ JavaScript
 agent/        fetch NASA articles, prompts, LLM layer, structured output, judge, daily run
 core/         business layer: settings, connections, validation, story functions, checks
 admin/        local review page (127.0.0.1 only)
+admin-worker/ hosted review page for a phone (Cloudflare Worker behind Access)
+scheduler/    Cloudflare cron Worker that starts the daily run
 publish/      build the static site from approved stories and deploy it
 web/          the public site (no build step)
 migrations/   SQL schema, database logins and permissions

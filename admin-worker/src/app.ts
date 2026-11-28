@@ -14,10 +14,11 @@ import {
   StoryNotFound,
   type Query,
 } from "./db";
+import { actionsUrl, dispatchPublish, publishConfigured, PublishFailed, type GitHubEnv } from "./github";
 import { htmlResponse, secure, text } from "./http";
 import { confirmRejectPage, listPage, notFoundPage, storyPage, type PageContext } from "./pages";
 
-export interface Env extends AccessEnv {
+export interface Env extends AccessEnv, GitHubEnv {
   ADMIN_DATABASE_URL: string; // secret: the kidnews_admin login
   DATABASE_LABEL?: string; // secret: "production" or "test", shown in the header
 }
@@ -60,8 +61,9 @@ async function route(request: Request, env: Env, deps: Deps): Promise<Response> 
     msg: url.searchParams.get("msg") ?? "",
     error: url.searchParams.get("error") ?? "",
   };
+  if (canPublish(env, ctx)) ctx.actionsUrl = actionsUrl(env);
 
-  if (request.method === "POST") return post(request, url, deps, ctx);
+  if (request.method === "POST") return post(request, url, env, deps, ctx);
   if (request.method !== "GET") return text("Method not allowed.", 405);
 
   if (url.pathname === "/") return redirect("/stories", { status: "draft" });
@@ -84,10 +86,43 @@ async function route(request: Request, env: Env, deps: Deps): Promise<Response> 
   return text("Not found.", 404);
 }
 
+/** The publish job on GitHub always uses the production database, so
+ * "Publish now" only makes sense when this page shows production too. */
+function canPublish(env: Env, ctx: PageContext): boolean {
+  return publishConfigured(env) && ctx.databaseLabel === "production";
+}
+
 /** Changes only happen here, on POST, and only from this site's own forms. */
-async function post(request: Request, url: URL, deps: Deps, ctx: PageContext): Promise<Response> {
+async function post(
+  request: Request,
+  url: URL,
+  env: Env,
+  deps: Deps,
+  ctx: PageContext,
+): Promise<Response> {
   // Blocks other websites from submitting forms with your Access session (CSRF).
   if (request.headers.get("Origin") !== url.origin) return text("Forbidden: wrong origin.", 403);
+
+  if (url.pathname === "/publish") {
+    if (publishConfigured(env) && !canPublish(env, ctx)) {
+      return redirect("/stories", {
+        status: "approved",
+        error:
+          "Publish now only works when this page uses the production database: " +
+          "the publish job always publishes production.",
+      });
+    }
+    try {
+      await dispatchPublish(env);
+    } catch (err) {
+      if (err instanceof PublishFailed) return redirect("/stories", { status: "approved", error: err.message });
+      throw err;
+    }
+    return redirect("/stories", {
+      status: "approved",
+      msg: "Publish job started. The site updates in a few minutes.",
+    });
+  }
 
   const match = ACTION_PATH.exec(url.pathname);
   if (!match) return text("Not found.", 404);

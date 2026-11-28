@@ -1,7 +1,8 @@
 """Local admin page: review drafts, approve or reject them.
 
 Runs ONLY on your laptop (127.0.0.1) with the kidnews_admin login, which can
-change status and review notes and nothing else.
+change status and review notes and nothing else. The hosted page for a phone
+is admin-worker/; this one stays as the fallback.
 
     uv run python -m admin                                  # dev
     uv run --env-file .env.production python -m admin       # production
