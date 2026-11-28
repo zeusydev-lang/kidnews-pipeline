@@ -283,7 +283,7 @@ story text is escaped, and only http(s) links are kept.
 | `ALLOWED_EMAIL` | secret | The one email allowed in |
 | `ADMIN_DATABASE_URL` | secret | The `kidnews_admin` login (dev or production) |
 | `DATABASE_LABEL` | secret | `dev`, `test` or `production`; shown in the header, red banner for production |
-| `GITHUB_TOKEN` | secret | For **Publish now**: fine-grained, only this repo, **Actions: Read and write**. Without it the button is hidden. |
+| `GITHUB_TOKEN` | secret | For **Publish now**: fine-grained, only this repo, **Actions: Read and write**. The button only shows when this is set and `DATABASE_LABEL` is `production` (the publish job always publishes production). |
 
 The owner, agent and publish logins are never in Cloudflare. GitHub never holds
 the admin login.

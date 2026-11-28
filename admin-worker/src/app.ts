@@ -60,8 +60,8 @@ async function route(request: Request, env: Env, deps: Deps): Promise<Response> 
     databaseLabel: (env.DATABASE_LABEL ?? "").trim().toLowerCase(),
     msg: url.searchParams.get("msg") ?? "",
     error: url.searchParams.get("error") ?? "",
-    actionsUrl: publishConfigured(env) ? actionsUrl(env) : undefined,
   };
+  if (canPublish(env, ctx)) ctx.actionsUrl = actionsUrl(env);
 
   if (request.method === "POST") return post(request, url, env, deps, ctx);
   if (request.method !== "GET") return text("Method not allowed.", 405);
@@ -86,6 +86,12 @@ async function route(request: Request, env: Env, deps: Deps): Promise<Response> 
   return text("Not found.", 404);
 }
 
+/** The publish job on GitHub always uses the production database, so
+ * "Publish now" only makes sense when this page shows production too. */
+function canPublish(env: Env, ctx: PageContext): boolean {
+  return publishConfigured(env) && ctx.databaseLabel === "production";
+}
+
 /** Changes only happen here, on POST, and only from this site's own forms. */
 async function post(
   request: Request,
@@ -98,6 +104,14 @@ async function post(
   if (request.headers.get("Origin") !== url.origin) return text("Forbidden: wrong origin.", 403);
 
   if (url.pathname === "/publish") {
+    if (publishConfigured(env) && !canPublish(env, ctx)) {
+      return redirect("/stories", {
+        status: "approved",
+        error:
+          "Publish now only works when this page uses the production database: " +
+          "the publish job always publishes production.",
+      });
+    }
     try {
       await dispatchPublish(env);
     } catch (err) {

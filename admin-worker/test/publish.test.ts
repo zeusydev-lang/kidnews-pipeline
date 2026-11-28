@@ -4,7 +4,7 @@ import { dispatchPublish } from "../src/github";
 import { listPage } from "../src/pages";
 import { env, fakeDb, ORIGIN, signedIn, STORY } from "./support";
 
-const withToken = { ...env, GITHUB_TOKEN: "github_pat_test_not_real" };
+const withToken = { ...env, GITHUB_TOKEN: "github_pat_test_not_real", DATABASE_LABEL: "production" };
 
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
@@ -72,6 +72,14 @@ describe("POST /publish", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("refuses when this page isn't on the production database", async () => {
+    for (const label of ["dev", "test", ""]) {
+      const r = await handle(postPublish(), { ...withToken, DATABASE_LABEL: label }, fakeDb().deps);
+      expect(locationOf(r).searchParams.get("error")).toContain("only works when this page uses the production database");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("refuses another site's form and needs Access", async () => {
     expect((await handle(postPublish("https://evil.example.com"), withToken, fakeDb().deps)).status).toBe(403);
     const anonymous = new Request(`${ORIGIN}/publish`, { method: "POST", headers: { Origin: ORIGIN } });
@@ -105,6 +113,12 @@ describe("Publish now button", () => {
 
   it("is hidden when nothing is waiting", () => {
     const page = listPage([STORY], "draft", { databaseLabel: "test", actionsUrl });
+    expect(page).not.toContain('action="/publish"');
+  });
+
+  it("the list page hides it on dev, even with a token", async () => {
+    const db = fakeDb(() => [{ ...STORY, status: "approved" }]);
+    const page = await (await handle(signedIn("/stories"), { ...withToken, DATABASE_LABEL: "dev" }, db.deps)).text();
     expect(page).not.toContain('action="/publish"');
   });
 
