@@ -1,0 +1,19 @@
+# Hosted admin page: review drafts and approve or reject them from a phone.
+# The local admin page (python -m admin) keeps working as a fallback.
+#
+# Cloudflare Access sits in front of this Worker and allows one email only.
+# The Worker checks the Access token itself as well (src/access.ts), so a
+# mistake in the Access settings can't expose the page: no valid token, 403.
+#
+# Secrets (never in this file): npx wrangler secret put <NAME>
+#   ALLOWED_EMAIL   the one email allowed to sign in (same as the Access policy)
+name = "kidnews-admin"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+workers_dev = true     # https://kidnews-admin.<account>.workers.dev, behind Access
+preview_urls = false   # preview URLs would be extra addresses to protect
+
+[vars]
+# From Zero Trust > Access > Applications > kidnews-admin. Empty = every request gets 403.
+TEAM_DOMAIN = ""   # e.g. https://<team>.cloudflareaccess.com
+POLICY_AUD = ""    # the application's "Application Audience (AUD) Tag"
