@@ -3,9 +3,19 @@
 
 import type { JWTVerifyGetKey } from "jose";
 import { verifyAccess, type AccessEnv } from "./access";
-import { getEvalResults, getStory, listStories, STATUSES, type Query } from "./db";
+import {
+  approve,
+  getEvalResults,
+  getStory,
+  InvalidStatusChange,
+  listStories,
+  reject,
+  STATUSES,
+  StoryNotFound,
+  type Query,
+} from "./db";
 import { htmlResponse, secure, text } from "./http";
-import { listPage, notFoundPage, storyPage, type PageContext } from "./pages";
+import { confirmRejectPage, listPage, notFoundPage, storyPage, type PageContext } from "./pages";
 
 export interface Env extends AccessEnv {
   ADMIN_DATABASE_URL: string; // secret: the kidnews_admin login
@@ -18,9 +28,15 @@ export interface Deps {
 }
 
 const STORY_PATH = /^\/stories\/(\d{1,15})$/;
+const ACTION_PATH = /^\/stories\/(\d{1,15})\/(approve|reject)$/;
+const MAX_FORM_BYTES = 16 * 1024;
 
-function redirect(location: string): Response {
-  return new Response(null, { status: 303, headers: { Location: location } });
+function redirect(path: string, params: Record<string, string> = {}): Response {
+  const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+  return new Response(null, {
+    status: 303,
+    headers: { Location: query ? `${path}?${query}` : path },
+  });
 }
 
 export async function handle(request: Request, env: Env, deps: Deps): Promise<Response> {
@@ -45,9 +61,10 @@ async function route(request: Request, env: Env, deps: Deps): Promise<Response> 
     error: url.searchParams.get("error") ?? "",
   };
 
+  if (request.method === "POST") return post(request, url, deps, ctx);
   if (request.method !== "GET") return text("Method not allowed.", 405);
 
-  if (url.pathname === "/") return redirect("/stories?status=draft");
+  if (url.pathname === "/") return redirect("/stories", { status: "draft" });
 
   if (url.pathname === "/stories") {
     const asked = url.searchParams.get("status") ?? "draft";
@@ -65,4 +82,56 @@ async function route(request: Request, env: Env, deps: Deps): Promise<Response> 
   }
 
   return text("Not found.", 404);
+}
+
+/** Changes only happen here, on POST, and only from this site's own forms. */
+async function post(request: Request, url: URL, deps: Deps, ctx: PageContext): Promise<Response> {
+  // Blocks other websites from submitting forms with your Access session (CSRF).
+  if (request.headers.get("Origin") !== url.origin) return text("Forbidden: wrong origin.", 403);
+
+  const match = ACTION_PATH.exec(url.pathname);
+  if (!match) return text("Not found.", 404);
+  const id = Number(match[1]);
+  const action = match[2];
+
+  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_FORM_BYTES) {
+    return text("Form too large.", 413);
+  }
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return text("Bad form.", 400);
+  }
+  const back = `/stories/${id}`;
+  const db = deps.db();
+
+  try {
+    if (action === "approve") {
+      await approve(db, id);
+      return redirect("/stories", {
+        status: "draft",
+        msg: `Approved story ${id}. It goes live on the next daily run.`,
+      });
+    }
+
+    const reason = String(form.get("reason") ?? "").trim();
+    if (!reason) return redirect(back, { error: "Please write a reason before rejecting." });
+    if (form.get("confirm") !== "yes") {
+      const story = await getStory(db, id);
+      if (!story) return htmlResponse(notFoundPage(`No story ${id}.`, ctx), 404);
+      if (story.status !== "draft") {
+        return redirect(back, { error: `Can't reject story ${id}: it is ${story.status}.` });
+      }
+      return htmlResponse(confirmRejectPage(story, reason, ctx));
+    }
+    await reject(db, id, reason);
+    return redirect("/stories", { status: "draft", msg: `Rejected story ${id}.` });
+  } catch (err) {
+    if (err instanceof StoryNotFound) return htmlResponse(notFoundPage(err.message, ctx), 404);
+    if (err instanceof InvalidStatusChange || err instanceof RangeError) {
+      return redirect(back, { error: err.message });
+    }
+    throw err;
+  }
 }

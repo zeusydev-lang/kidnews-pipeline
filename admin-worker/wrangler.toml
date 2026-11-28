@@ -16,6 +16,7 @@ workers_dev = true     # https://kidnews-admin.<account>.workers.dev, behind Acc
 preview_urls = false   # preview URLs would be extra addresses to protect
 
 [vars]
-# From Zero Trust > Access > Applications > kidnews-admin. Empty = every request gets 403.
-TEAM_DOMAIN = ""   # e.g. https://<team>.cloudflareaccess.com
-POLICY_AUD = ""    # the application's "Application Audience (AUD) Tag"
+# From Zero Trust > Access controls > Applications > "kidnews-admin - Cloudflare Workers"
+# (policy: Cloudflare account members, all traffic). Not secret. Empty = every request gets 403.
+TEAM_DOMAIN = "https://kids-news-earth-team.cloudflareaccess.com"
+POLICY_AUD = "a0c1ea5616ed7a0c9776e7694beb72b2bfb696b0598c8897fdc9a18851466322"   # "Application Audience (AUD) Tag"
