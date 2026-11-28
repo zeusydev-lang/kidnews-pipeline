@@ -6,7 +6,9 @@
 # mistake in the Access settings can't expose the page: no valid token, 403.
 #
 # Secrets (never in this file): npx wrangler secret put <NAME>
-#   ALLOWED_EMAIL   the one email allowed to sign in (same as the Access policy)
+#   ALLOWED_EMAIL       the one email allowed to sign in (same as the Access policy)
+#   ADMIN_DATABASE_URL  the kidnews_admin login (reads stories, changes status only)
+#   DATABASE_LABEL      "test" or "production": shown in the header, red banner for production
 name = "kidnews-admin"
 main = "src/index.ts"
 compatibility_date = "2026-10-01"

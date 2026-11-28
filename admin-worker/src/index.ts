@@ -7,9 +7,14 @@
 
 import { accessKeys } from "./access";
 import { handle, type Env } from "./app";
+import { neonQuery, type Query } from "./db";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    return handle(request, env, accessKeys(env));
+    let query: Query | undefined;
+    return handle(request, env, {
+      keys: accessKeys(env),
+      db: () => (query ??= neonQuery(env.ADMIN_DATABASE_URL)),
+    });
   },
 };
