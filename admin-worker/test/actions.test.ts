@@ -4,9 +4,15 @@ import type { Row } from "../src/db";
 import { storyPage } from "../src/pages";
 import { env, fakeDb, ORIGIN, signedIn, STORY } from "./support";
 
-function postForm(path: string, fields: Record<string, string>, origin: string | null = ORIGIN): Request {
+function postForm(
+  path: string,
+  fields: Record<string, string>,
+  origin: string | null = ORIGIN,
+  fetchSite?: string,
+): Request {
   const headers: Record<string, string> = { "Content-Type": "application/x-www-form-urlencoded" };
   if (origin !== null) headers.Origin = origin;
+  if (fetchSite) headers["Sec-Fetch-Site"] = fetchSite;
   return signedIn(path, { method: "POST", headers, body: new URLSearchParams(fields).toString() });
 }
 
@@ -35,6 +41,35 @@ describe("origin check", () => {
       expect(r.status).toBe(403);
     }
     expect(db.calls).toHaveLength(0);
+  });
+
+  it.each([
+    ["null", "same-origin"],
+    [null, "same-origin"],
+  ])("accepts Origin %s when the browser says Sec-Fetch-Site: same-origin", async (origin, site) => {
+    // What a real browser sent when the page had Referrer-Policy: no-referrer.
+    const db = storyDb();
+    const r = await handle(postForm("/stories/42/approve", {}, origin, site), env, db.deps);
+    expect(r.status).toBe(303);
+    expect(writes(db)).toHaveLength(1);
+  });
+
+  it.each([
+    ["null", "cross-site"],
+    ["null", "same-site"],
+    [null, "none"],
+    ["https://evil.example.com", "same-origin"],
+  ])("refuses Origin %s with Sec-Fetch-Site %s", async (origin, site) => {
+    const db = storyDb();
+    const r = await handle(postForm("/stories/42/approve", {}, origin, site), env, db.deps);
+    expect(r.status).toBe(403);
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("pages ask browsers to send the origin on their own forms", () => {
+    expect(storyPage(STORY as Row, [], { databaseLabel: "test" })).toContain(
+      '<meta name="referrer" content="same-origin">',
+    );
   });
 
   it("still needs Access first", async () => {

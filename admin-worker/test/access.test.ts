@@ -147,7 +147,7 @@ describe("handle", () => {
       expect(r.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
       expect(r.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
       expect(r.headers.get("X-Content-Type-Options")).toBe("nosniff");
-      expect(r.headers.get("Referrer-Policy")).toBe("no-referrer");
+      expect(r.headers.get("Referrer-Policy")).toBe("same-origin");
     }
   });
 

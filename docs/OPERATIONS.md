@@ -268,8 +268,12 @@ reached through `@neondatabase/serverless` over HTTPS.
    Anything else, or any setting left empty, gets 403. The database is only
    opened after this check.
 
-Changes happen only on POST, and only when the `Origin` header is the Worker's
-own address (so other websites can't submit forms with your Access session).
+Changes happen only on POST, and only from the Worker's own pages: the
+`Origin` header must be the Worker's address, or, when a browser sends
+`Origin: null`, `Sec-Fetch-Site` must be `same-origin` (so other websites
+can't submit forms with your Access session). Pages use
+`Referrer-Policy: same-origin`; `no-referrer` makes browsers send
+`Origin: null` on every form post.
 Every response has `Cache-Control: no-store` and a CSP with no scripts. All
 story text is escaped, and only http(s) links are kept.
 

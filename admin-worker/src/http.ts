@@ -7,7 +7,10 @@ const SECURITY_HEADERS: Record<string, string> = {
     "default-src 'none'; style-src 'unsafe-inline'; img-src https:; " +
     "form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
   "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "no-referrer",
+  // same-origin, not no-referrer: with no-referrer browsers send "Origin: null"
+  // on form posts, and the CSRF check in app.ts needs the real origin.
+  // Other sites (NASA links, images) still get no referrer.
+  "Referrer-Policy": "same-origin",
   "X-Frame-Options": "DENY",
 };
 
