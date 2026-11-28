@@ -14,6 +14,8 @@ stored in Postgres, approved by a human, and published as a static website.
 | `web/`        | Site templates and output                    |
 | `migrations/` | SQL schema files, migration runner, login setup |
 | `admin/`      | Local admin page for approving and rejecting drafts |
+| `admin-worker/` | Hosted admin page (Cloudflare Worker behind Access) for approving from a phone |
+| `scheduler/`  | Cloudflare cron Worker that starts the daily run |
 | `scripts/`    | Helpers, e.g. sample drafts for dev |
 | `tests/`      | Validation, business layer and permission tests |
 
@@ -91,13 +93,16 @@ Each part of the pipeline uses its own login with only the rights it needs.
 |---|---|---|---|
 | `neondb_owner` | Migration runner only | Everything | Never used by the agent, admin page or GitHub |
 | `kidnews_agent` | Agent | Read publishers; insert draft stories and quizzes | Set status, update, delete, read `source_text` back |
-| `kidnews_admin` | Local admin page | Read everything; change `status` and `review_notes` | Insert, delete, edit story text |
+| `kidnews_admin` | Local and hosted admin pages | Read everything; change `status` and `review_notes` | Insert, delete, edit story text |
 | `kidnews_publish` | Publish script | Read the `public_stories` view; call `mark_published(id)` | Read `source_text` or `review_notes`; update stories directly |
 
 The roles and permissions are created by `003_roles.sql` without passwords.
 `logins.py` turns on login with random passwords and writes
 `AGENT_DATABASE_URL`, `ADMIN_DATABASE_URL` and `PUBLISH_DATABASE_URL` into the
 env file you name. Passwords are never printed. Running it again rotates all three.
+After rotating production, update the copies held elsewhere: the GitHub
+secrets `AGENT_DATABASE_URL` and `PUBLISH_DATABASE_URL`, and the hosted admin
+page's `ADMIN_DATABASE_URL` (see [Hosted admin page](#hosted-admin-page-admin-worker)).
 
 ### Running migrations
 
@@ -236,6 +241,83 @@ Protections: it only answers requests for `127.0.0.1`/`localhost`, every form
 has a secret token (so other websites can't approve stories through your
 browser), and all story text is escaped.
 
+It stays as the fallback when the hosted page below is down or locked.
+
+## Hosted admin page (`admin-worker/`)
+
+The same review pages as a Cloudflare Worker (`kidnews-admin`), so drafts can
+be approved from a phone with nothing running locally:
+https://kidnews-admin.delphi-rag.workers.dev
+
+- **List:** status tabs with counts, and a **Publish now** button when approved stories are waiting.
+- **Story:** the same full view as the local page.
+- **Approve** changes a draft to approved. **Reject** needs a reason and a second confirm step.
+
+It is TypeScript with no client-side scripts. The `kidnews_admin` login is
+reached through `@neondatabase/serverless` over HTTPS.
+
+### Two locks
+
+1. **Cloudflare Access** in front of the Worker: Worker → **Access** tab,
+   scope **All traffic**, policy **Cloudflare account members** (Allow). The
+   per-Worker dialog has no single-email option. The Access app is listed in
+   Zero Trust as "kidnews-admin - Cloudflare Workers".
+2. **The Worker checks the Access token itself** (`src/access.ts`) on every
+   request: signature against the team's keys, issuer (`TEAM_DOMAIN`),
+   audience (`POLICY_AUD`), expiry, and that the email is `ALLOWED_EMAIL`.
+   Anything else, or any setting left empty, gets 403. The database is only
+   opened after this check.
+
+Changes happen only on POST, and only when the `Origin` header is the Worker's
+own address (so other websites can't submit forms with your Access session).
+Every response has `Cache-Control: no-store` and a CSP with no scripts. All
+story text is escaped, and only http(s) links are kept.
+
+### Settings
+
+| Name | Where | What |
+|---|---|---|
+| `TEAM_DOMAIN` | `wrangler.toml` | `https://kids-news-earth-team.cloudflareaccess.com`. **Renaming the Zero Trust team changes it**: update it, or every sign-in gets 403. |
+| `POLICY_AUD` | `wrangler.toml` | The Access app's "Application Audience (AUD) Tag" |
+| `REPO`, `WORKFLOW`, `REF` | `wrangler.toml` | The workflow **Publish now** starts |
+| `ALLOWED_EMAIL` | secret | The one email allowed in |
+| `ADMIN_DATABASE_URL` | secret | The `kidnews_admin` login (dev or production) |
+| `DATABASE_LABEL` | secret | `dev`, `test` or `production`; shown in the header, red banner for production |
+| `GITHUB_TOKEN` | secret | For **Publish now**: fine-grained, only this repo, **Actions: Read and write**. Without it the button is hidden. |
+
+The owner, agent and publish logins are never in Cloudflare. GitHub never holds
+the admin login.
+
+### Deploy and secrets
+
+From `admin-worker/` (PowerShell):
+
+```powershell
+npx wrangler secret put ALLOWED_EMAIL       # type the email
+npx wrangler secret put DATABASE_LABEL      # production
+npx wrangler secret put GITHUB_TOKEN        # paste the token
+# Copies the admin URL from the env file without showing it:
+((Get-Content ..\.env.production | Select-String '^ADMIN_DATABASE_URL=').Line -replace '^ADMIN_DATABASE_URL=','' -replace '^["'']|["'']$','') | npx wrangler secret put ADMIN_DATABASE_URL
+npm run deploy
+npx wrangler secret list                    # names only, never values
+```
+
+Use `..\.env` and `DATABASE_LABEL=dev` to try changes on the dev database
+first. The test branch is reset by `pytest`, so it isn't useful for trying
+pages by hand.
+
+**Rotating:**
+
+- **Admin password:** run `migrations/logins.py`, then put the new `ADMIN_DATABASE_URL` and redeploy.
+- **GitHub token:** create a new one, put it, then delete the old one on GitHub. The page says "HTTP 401. The token may have expired." when it lapses.
+- **Shutting it off quickly:** remove the policy on the Access tab (or empty `POLICY_AUD`) and redeploy. Every request then gets 403.
+
+**Checks after a deploy:**
+
+- `curl -i https://kidnews-admin.delphi-rag.workers.dev/stories` gets a 302 to the `kids-news-earth-team` sign-in page.
+- Signing in shows the list with the right database label.
+- Logs: `npx wrangler tail kidnews-admin`. Errors log only the error name.
+
 ## Publish script (`publish/`)
 
 ```
@@ -335,8 +417,8 @@ Each daily job gets only the secrets it needs:
 | `publish` | `PUBLISH_DATABASE_URL`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 | `draft` | `AGENT_DATABASE_URL`, `ANTHROPIC_API_KEY` |
 
-The owner and admin logins are never stored in GitHub. Approving drafts stays
-on your laptop:
+The owner and admin logins are never stored in GitHub. You approve drafts on
+the [hosted admin page](#hosted-admin-page-admin-worker), or on your laptop:
 
 ```
 uv run --env-file .env.production python -m admin
@@ -344,8 +426,8 @@ uv run --env-file .env.production python -m admin
 
 A day in production: the 12:17 UTC run publishes whatever you approved since
 the last run and drafts a new story; you review it on the admin page; the next
-run publishes it. To publish right away, run the workflow by hand with
-`task: publish`.
+run publishes it. To publish right away, press **Publish now** on the hosted
+page, or run the workflow by hand with `task: publish`.
 
 Scheduled runs only happen from `main`. Actions are pinned to exact commits.
 
