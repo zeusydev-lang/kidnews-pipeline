@@ -71,3 +71,18 @@ def test_reading_level_is_capped_at_20():
         "precipitated unprecedented transformations in coastal ecosystems."
     )
     assert reading_level(text) == 20.0
+
+
+def test_admin_worker_uses_the_same_attribution_patterns():
+    """admin-worker/src/checks.ts keeps its own copy for the hosted admin page."""
+    import json
+    import re
+    from pathlib import Path
+
+    from core.checks import ATTRIBUTION_PATTERNS
+
+    ts = Path(__file__).resolve().parent.parent / "admin-worker" / "src" / "checks.ts"
+    block = re.search(
+        r"ATTRIBUTION_PATTERNS = \[(.*?)\];", ts.read_text(encoding="utf-8"), re.DOTALL
+    ).group(1)
+    assert json.loads(f"[{block.strip().rstrip(',')}]") == ATTRIBUTION_PATTERNS

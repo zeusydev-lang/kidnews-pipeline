@@ -7,16 +7,25 @@ import {
   type JWTVerifyGetKey,
   type CryptoKey,
 } from "jose";
-import { handle, type Env } from "../src/app";
+import { handle, type Deps, type Env } from "../src/app";
 import { verifyAccess } from "../src/access";
 
 const env: Env = {
   TEAM_DOMAIN: "https://kidnews-test.cloudflareaccess.com",
   POLICY_AUD: "aud-tag-test",
   ALLOWED_EMAIL: "owner@example.com",
+  ADMIN_DATABASE_URL: "postgres://not-used-in-tests",
 };
 
 let keys: JWTVerifyGetKey;
+let dbUsed = false;
+const deps = (): Deps => ({
+  keys,
+  db: () => {
+    dbUsed = true;
+    return async () => [];
+  },
+});
 let accessKey: CryptoKey;
 let otherKey: CryptoKey;
 
@@ -112,23 +121,24 @@ describe("verifyAccess", () => {
 describe("handle", () => {
   it("returns 403 without a valid token, on every path and method", async () => {
     for (const [path, method] of [["/", "GET"], ["/stories", "GET"], ["/stories/1/approve", "POST"]]) {
-      const r = await handle(request(undefined, path, method), env, keys);
+      const r = await handle(request(undefined, path, method), env, deps());
       expect(r.status).toBe(403);
       expect(await r.text()).toBe("Forbidden.");
     }
+    expect(dbUsed).toBe(false);
   });
 
-  it("serves the page with a valid token", async () => {
-    const r = await handle(request(await token()), env, keys);
+  it("lets a valid token through", async () => {
+    const r = await handle(request(await token(), "/stories"), env, deps());
     expect(r.status).toBe(200);
     expect(r.headers.get("Content-Type")).toContain("text/html");
   });
 
   it("sets the security headers on every response", async () => {
     for (const r of [
-      await handle(request(), env, keys),
-      await handle(request(await token()), env, keys),
-      await handle(request(await token(), "/nope"), env, keys),
+      await handle(request(), env, deps()),
+      await handle(request(await token()), env, deps()),
+      await handle(request(await token(), "/nope"), env, deps()),
     ]) {
       expect(r.headers.get("Cache-Control")).toBe("no-store");
       expect(r.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
@@ -139,7 +149,7 @@ describe("handle", () => {
   });
 
   it("404s unknown paths and 405s other methods, after the Access check", async () => {
-    expect((await handle(request(await token(), "/nope"), env, keys)).status).toBe(404);
-    expect((await handle(request(await token(), "/", "POST"), env, keys)).status).toBe(405);
+    expect((await handle(request(await token(), "/nope"), env, deps())).status).toBe(404);
+    expect((await handle(request(await token(), "/", "POST"), env, deps())).status).toBe(405);
   });
 });
