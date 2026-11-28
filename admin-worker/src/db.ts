@@ -51,3 +51,49 @@ export function getEvalResults(q: Query, storyId: number): Promise<Row[]> {
     [storyId],
   );
 }
+
+// --- Status changes ----------------------------------------------------------
+// Same rules as approve / reject in core/stories.py. The database decides
+// too: the status trigger (migration 002) and the column grants (003).
+
+export class StoryNotFound extends Error {}
+export class InvalidStatusChange extends Error {}
+
+export const REASON_MAX = 2000;
+
+async function explainNoChange(q: Query, id: number, action: string): Promise<never> {
+  const rows = await q("select status from stories where id = $1", [id]);
+  if (!rows.length) throw new StoryNotFound(`No story ${id}.`);
+  throw new InvalidStatusChange(`Can't ${action} story ${id}: it is ${rows[0].status}.`);
+}
+
+/** draft -> approved. approved_at is set by the database. */
+export async function approve(q: Query, id: number): Promise<void> {
+  let rows: Row[];
+  try {
+    rows = await q(
+      "update stories set status = 'approved' where id = $1 and status = 'draft' returning id",
+      [id],
+    );
+  } catch (err) {
+    if ((err as { code?: string })?.code === "23514") {
+      throw new InvalidStatusChange(`Story ${id} is missing content needed to approve.`);
+    }
+    throw err;
+  }
+  if (!rows.length) await explainNoChange(q, id, "approve");
+}
+
+/** draft -> rejected, saving the reason in review_notes. */
+export async function reject(q: Query, id: number, reason: string): Promise<void> {
+  const trimmed = reason.trim();
+  if (!trimmed) throw new RangeError("A reason is required to reject a story.");
+  if (trimmed.length > REASON_MAX) throw new RangeError(`Keep the reason under ${REASON_MAX} characters.`);
+  const rows = await q(
+    `update stories set status = 'rejected', review_notes = $1
+      where id = $2 and status = 'draft'
+     returning id`,
+    [trimmed, id],
+  );
+  if (!rows.length) await explainNoChange(q, id, "reject");
+}

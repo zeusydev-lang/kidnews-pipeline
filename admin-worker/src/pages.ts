@@ -2,7 +2,7 @@
  * scripts. Every value goes through html`...`, which escapes it. */
 
 import { storyAttributionWarnings } from "./checks";
-import { STATUSES, type Row } from "./db";
+import { REASON_MAX, STATUSES, type Row } from "./db";
 import { html, raw, safeUrl, type SafeHtml } from "./html";
 
 const CSS = raw(`
@@ -205,9 +205,35 @@ function reviewCard(story: Row): SafeHtml {
 </div>`;
 }
 
-/** Approve / Reject forms. Read-only for now: they arrive in part 3 of #11. */
-function reviewActions(_story: Row): SafeHtml {
-  return html`<p class="muted">Approve and Reject aren't on this page yet. Use the local admin page for now.</p>`;
+/** Approve / Reject forms. Plain POST forms; reject asks again on its own page. */
+function reviewActions(story: Row): SafeHtml {
+  return html`<form method="post" action="/stories/${story.id}/approve">
+    <button class="btn-approve" type="submit">Approve</button>
+  </form>
+  <form method="post" action="/stories/${story.id}/reject">
+    <label for="reason">Reason for rejecting</label>
+    <textarea id="reason" name="reason" required maxlength="${REASON_MAX}" placeholder="e.g. Quiz question 3 isn't answered in the story"></textarea>
+    <button class="btn-reject" type="submit">Reject…</button>
+  </form>`;
+}
+
+/** Second step of Reject: nothing has changed yet. */
+export function confirmRejectPage(story: Row, reason: string, ctx: PageContext): string {
+  const content = html`
+<p><a href="/stories/${story.id}">← Back to the story</a></p>
+<h1>Reject “${story.kid_title || story.title}”?</h1>
+<div class="card">
+  <p><strong>Reason:</strong></p>
+  <p style="white-space:pre-wrap">${reason}</p>
+  <p class="muted">The story won't be published. This can't be undone from the admin page.</p>
+  <form method="post" action="/stories/${story.id}/reject">
+    <input type="hidden" name="reason" value="${reason}">
+    <input type="hidden" name="confirm" value="yes">
+    <button class="btn-reject" type="submit">Yes, reject story ${story.id}</button>
+  </form>
+  <p><a href="/stories/${story.id}">Cancel</a></p>
+</div>`;
+  return layout("Confirm reject", content, ctx);
 }
 
 export function storyPage(story: Row, evals: Row[], ctx: PageContext): string {

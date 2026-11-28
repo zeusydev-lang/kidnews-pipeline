@@ -150,6 +150,6 @@ describe("handle", () => {
 
   it("404s unknown paths and 405s other methods, after the Access check", async () => {
     expect((await handle(request(await token(), "/nope"), env, deps())).status).toBe(404);
-    expect((await handle(request(await token(), "/", "POST"), env, deps())).status).toBe(405);
+    expect((await handle(request(await token(), "/", "PUT"), env, deps())).status).toBe(405);
   });
 });
