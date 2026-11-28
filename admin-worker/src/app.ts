@@ -92,6 +92,16 @@ function canPublish(env: Env, ctx: PageContext): boolean {
   return publishConfigured(env) && ctx.databaseLabel === "production";
 }
 
+/** True when the POST comes from this site's own pages. Browsers set the
+ * Origin header; when it is "null" (some privacy settings) or missing, they
+ * still set Sec-Fetch-Site, which pages can't change. */
+function sameOrigin(request: Request, url: URL): boolean {
+  const origin = request.headers.get("Origin");
+  if (origin === url.origin) return true;
+  if (origin !== null && origin !== "null") return false;
+  return request.headers.get("Sec-Fetch-Site") === "same-origin";
+}
+
 /** Changes only happen here, on POST, and only from this site's own forms. */
 async function post(
   request: Request,
@@ -101,7 +111,7 @@ async function post(
   ctx: PageContext,
 ): Promise<Response> {
   // Blocks other websites from submitting forms with your Access session (CSRF).
-  if (request.headers.get("Origin") !== url.origin) return text("Forbidden: wrong origin.", 403);
+  if (!sameOrigin(request, url)) return text("Forbidden: wrong origin.", 403);
 
   if (url.pathname === "/publish") {
     if (publishConfigured(env) && !canPublish(env, ctx)) {
