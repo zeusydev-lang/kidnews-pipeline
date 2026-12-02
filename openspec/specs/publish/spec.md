@@ -36,7 +36,7 @@ The system SHALL rebuild the site data from scratch on every run, from every pub
 
 #### Scenario: Old files removed
 
-- **WHEN** the data folder contains a story file for a story that is no longer published
+- **WHEN** the data folder contains a leftover story file that doesn't belong to any published story
 - **THEN** that file no longer exists after the rebuild
 
 #### Scenario: Running twice
