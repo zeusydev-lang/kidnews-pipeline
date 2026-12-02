@@ -271,20 +271,17 @@ async def make_story(
         story_warnings.append(f"Reading level is low (grade {draft.reading_level}).")
     for warning in story_warnings + quiz_warnings:
         print(f"  warning: {warning}")
-    # Evals: code checks, then the judge. A judge failure (API or bad answer)
-    # doesn't stop the daily story; it's recorded and flagged instead.
+    # Evals: code checks, then the judge. The safety check is part of the
+    # judge, so a judge failure (API or bad answer) stops the run like an
+    # unsafe verdict: a story for kids is never saved without a safety check.
+    # Nothing is stored, so the next run tries this article again.
     evals = code_eval_results(story, quiz_output)
     try:
         _, judge_results = await judge_story(judge, article.text, story, quiz, usage)
     except (LlmError, StructuredOutputError) as err:
-        judge_results = [
-            EvalResult(
-                check_name="judge",
-                passed=False,
-                details={"error": str(err)},
-                judge_model=judge.model,
-            )
-        ]
+        raise RunError(
+            f"The judge couldn't check the story, so it wasn't saved: {err}"
+        ) from err
     evals += judge_results
     check_budget(usage, cap)
 

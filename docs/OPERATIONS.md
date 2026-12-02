@@ -478,8 +478,12 @@ is stored in `eval_runs` (setup file 005).
 
 The judge (`agent/judge.py`) is one structured call per story to
 **Claude Sonnet 5.5** (`JUDGE_MODEL`), about $0.025 per story. The writer stays
-on Haiku 5.5. If the judge call itself fails, the draft is still saved with a
-`judge` flag. Flags show on the admin page; you decide.
+on Haiku 5.5. Flags show on the admin page; you decide.
+
+If the judge call itself fails (an API error, or no valid answer after two
+tries), there is no safety check, so the run stops and **nothing is saved**,
+the same as an unsafe verdict. The failed "Daily story" run in GitHub Actions
+names the judge's error, and the next run tries the same article again.
 
 **Choosing the judge model** (`scripts/judge_eval.py`): both models were run
 on three drafts already reviewed by hand. Haiku 5.5 matched the approve/reject

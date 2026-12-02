@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The judge is a second, stronger model (Claude Sonnet 5.5 by default) that checks a finished story and quiz before a person reviews them. In one structured answer it checks every factual claim against the article, checks every quiz answer against the story, and says whether the story is safe and calm enough for ages 11 to 14. Its findings become four check results (grounding, quiz answerability, safety and tone), each tagged with the judge model and prompt version. What the daily run does with those results, including stopping on an unsafe verdict and flagging a judge failure, belongs to the daily-run capability.
+The judge is a second, stronger model (Claude Sonnet 5.5 by default) that checks a finished story and quiz before a person reviews them. In one structured answer it checks every factual claim against the article, checks every quiz answer against the story, and says whether the story is safe and calm enough for ages 11 to 14. Its findings become four check results (grounding, quiz answerability, safety and tone), each tagged with the judge model and prompt version. What the daily run does with those results, including stopping on an unsafe verdict and stopping the run when the judge fails, belongs to the daily-run capability.
 
 ## Requirements
 

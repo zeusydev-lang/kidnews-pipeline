@@ -290,10 +290,31 @@ def test_unsafe_story_is_not_saved(client, fake):
     assert stories.find_existing(publisher_id, ARTICLE.url) is None
 
 
-def test_judge_failure_is_flagged_not_fatal(client, fake):
+def test_judge_failure_stops_without_saving(client, fake):
+    """No valid verdict means no safety check, so the story must not be saved."""
     from tests.fake_anthropic import text_reply
 
+    # The last reply repeats, so the judge answers with text on both attempts.
     fake.reset(answer(STORY), answer(QUIZ), text_reply("I won't use the tool."))
-    evals = stored_evals(go(client))
-    assert evals["judge"]["passed"] is False
-    assert "didn't call final_answer" in evals["judge"]["details"]["error"]
+    with pytest.raises(RunError, match="judge couldn't check the story") as stopped:
+        go(client)
+    assert "didn't call final_answer" in str(stopped.value)
+    publisher_id = stories.get_publisher_id("NASA Earth Observatory")
+    assert stories.find_existing(publisher_id, ARTICLE.url) is None
+
+
+def test_judge_api_error_stops_without_saving(client, fake, monkeypatch):
+    """An API error from the judge stops the run too. The fake server only
+    answers HTTP 200, so the judge call itself is replaced."""
+    from agent.llm import LlmError
+
+    async def failing_judge(*args, **kwargs):
+        raise LlmError("LLM call failed: APIError (HTTP 529)")
+
+    monkeypatch.setattr(agent_run, "judge_story", failing_judge)
+    fake.reset(answer(STORY), answer(QUIZ))
+    with pytest.raises(RunError, match="judge couldn't check the story") as stopped:
+        go(client)
+    assert "HTTP 529" in str(stopped.value)
+    publisher_id = stories.get_publisher_id("NASA Earth Observatory")
+    assert stories.find_existing(publisher_id, ARTICLE.url) is None
