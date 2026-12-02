@@ -152,7 +152,7 @@ The system SHALL let the admin login approve a draft, or reject it with a reason
 
 ### Requirement: List and read stories for review
 
-The system SHALL list stories newest first, optionally only those with one status, at most 100 at a time, without their long text fields. It SHALL return one story with every field, its publisher name and its quiz questions. It SHALL return a story's check results in the order they were saved.
+The system SHALL list stories newest first, optionally only those with one status, up to a limit (100 unless the caller asks for more), without their long text fields. It SHALL return one story with every field, its publisher name and its quiz questions. It SHALL return a story's check results in the order they were saved.
 
 #### Scenario: Filter by status
 
